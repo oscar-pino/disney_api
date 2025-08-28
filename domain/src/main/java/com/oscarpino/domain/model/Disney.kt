@@ -11,5 +11,6 @@ data class Disney(
     val enemies:List<String> = emptyList(),
     val name:String = "",
     val imageUrl:String = "",
-    val url:String = ""
+    val url:String = "",
+    val show: Boolean = true
 )

@@ -10,11 +10,14 @@ import com.oscarpino.disney_api.characters.data.Constants.BASE_URL
 import com.oscarpino.disney_api.characters.ui.intent.CharactersIntent
 import com.oscarpino.disney_api.characters.ui.state.CharactersState
 import com.oscarpino.domain.usecase.GetAllCharactersUseCase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class CharactersViewModel : BaseViewModel<CharactersState, CharactersIntent>(CharactersState()) {
 
+    val querySearch = MutableStateFlow("")
     val getAllCharactersUseCase = GetAllCharactersUseCase(
 
         DisneyRepositoryImp(
@@ -25,6 +28,28 @@ class CharactersViewModel : BaseViewModel<CharactersState, CharactersIntent>(Cha
         )
     )
 
+    init {
+        viewModelScope.launch {
+            querySearch.collectLatest { text->
+
+                // tendra un delay de 2 segundos antes de agarrar lo ultimo que le llegue (palabra)
+                if (text.isEmpty()){
+                    setState(state.value.copy(list = state.value.list.map {
+                        it.copy(show = true)
+                    }))
+                }else{
+                    setState(state.value.copy(list = state.value.list.map {
+                        if (it.name.lowercase().contains(text.lowercase())) {
+                            it.copy(show = true)
+                        }else{
+                            it.copy(show = false,)
+                        }
+                    }))
+                }
+            }
+        }
+    }
+
     override fun sendIntent(intent: CharactersIntent) {
         handleIntent(intent)
     }
@@ -32,6 +57,16 @@ class CharactersViewModel : BaseViewModel<CharactersState, CharactersIntent>(Cha
     override fun handleIntent(intent: CharactersIntent) {
         when (intent) {
             is CharactersIntent.GeAllCharacters -> getCharacters()
+            is CharactersIntent.ShowAllCharactes->{
+                setState(state.value.copy(list = state.value.list.map {
+                    it.copy(show = true)
+                }))
+            }
+            is CharactersIntent.FilterByName->{
+                viewModelScope.launch {
+                    querySearch.emit(intent.text)
+                }
+            }
         }
     }
 
@@ -48,7 +83,7 @@ class CharactersViewModel : BaseViewModel<CharactersState, CharactersIntent>(Cha
             when (response.result) {
                 ResultResponse.SUCCESSFUL -> {
                     response.payload?.let { it ->
-                        setState(_state.value.copy(loading = false, list = it))
+                        setState(_state.value.copy(loading = false, list = it.sortedBy { it.name }))
                     }
                 }
 
